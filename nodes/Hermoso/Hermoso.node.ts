@@ -379,6 +379,134 @@ export class Hermoso implements INodeType {
 						itemIndex: i,
 					});
 					push({ id: response.body.id ?? id, deleted: response.body.deleted === true }, i);
+				} else if (resource === 'contact' && operation === 'upsert') {
+					const email = text(this.getNodeParameter('email', i, ''));
+					const phone = text(this.getNodeParameter('phone', i, ''));
+					const extra = this.getNodeParameter('additionalFields', i, {}) as IDataObject;
+					if (!email && !phone) {
+						throw new NodeOperationError(this.getNode(), 'Give an Email or a Phone', {
+							itemIndex: i,
+							description: 'Hermoso finds the contact again by its email or phone.',
+						});
+					}
+					const consent: IDataObject = {};
+					for (const ch of (extra.optedIn as string[]) ?? []) consent[ch] = 'opted_in';
+					const fields: IDataObject = {};
+					for (const f of (((extra.customFields as IDataObject) ?? {}).field as IDataObject[]) ??
+						[]) {
+						if (text(f.name)) fields[text(f.name)] = f.value ?? '';
+					}
+					const contact = compact({
+						name: text(extra.name),
+						email,
+						phone,
+						company: text(extra.company),
+						notes: text(extra.notes),
+						tags: text(extra.tags)
+							.split(',')
+							.map((t) => t.trim())
+							.filter(Boolean),
+						fields: Object.keys(fields).length ? fields : undefined,
+						consent: Object.keys(consent).length ? consent : undefined,
+					});
+					const { data } = await callTool.call(
+						this,
+						'save_contacts',
+						{ contacts: [contact], source: 'n8n' },
+						{ brand, itemIndex: i, idempotencyKey: runKey(i, '') },
+					);
+					const c = (data.contact as IDataObject) ?? {};
+					push(
+						{
+							id: c.id ?? (data.ids as string[])?.[0] ?? (email || phone),
+							created: Number(data.created ?? 0) > 0,
+							name: c.name ?? contact.name ?? '',
+							email: (c.emails as string[])?.[0] ?? email,
+							phone: (c.phones as string[])?.[0] ?? phone,
+							tags: c.tags ?? contact.tags ?? [],
+							note: data.note ?? '',
+						},
+						i,
+					);
+				} else if (resource === 'message' && operation === 'send') {
+					const through = this.getNodeParameter('sendThrough', i, 'reply') as string;
+					const body = text(this.getNodeParameter('text', i, ''));
+					const options = this.getNodeParameter('messageOptions', i, {}) as IDataObject;
+					const list = (v: unknown) =>
+						text(v)
+							.split(',')
+							.map((x) => x.trim())
+							.filter(Boolean);
+					const fail = (message: string, description: string) =>
+						new NodeOperationError(this.getNode(), message, { itemIndex: i, description });
+					let tool = '';
+					let args: IDataObject = {};
+					if (through === 'reply') {
+						const id = text(this.getNodeParameter('inboxId', i, ''));
+						if (!id)
+							throw fail(
+								'Inbox ID is empty',
+								'Map inbox_id from the New Message or Comment trigger.',
+							);
+						if (!body) throw fail('Message is empty', 'Write or map the reply.');
+						tool = 'reply_to_inbox_item';
+						args = { id, text: body };
+					} else if (through === 'whatsapp') {
+						const template = text(options.template);
+						if (!template && !body) {
+							throw fail(
+								'Give a Message or a Template',
+								'A plain message lands only inside the 24 hour window; outside it WhatsApp needs an approved template.',
+							);
+						}
+						const values = list(options.templateValues);
+						tool = 'send_whatsapp_message';
+						args = {
+							phoneNumberId: text(this.getNodeParameter('phoneNumberId', i, '')),
+							to: text(this.getNodeParameter('to', i, '')),
+							template: template || undefined,
+							language: template ? text(options.language) || undefined : undefined,
+							components:
+								template && values.length
+									? [{ type: 'body', parameters: values.map((v) => ({ type: 'text', text: v })) }]
+									: undefined,
+							text: template ? undefined : body,
+							confirm: true,
+						};
+					} else {
+						const media = list(options.media);
+						if (!body && !media.length) throw fail('Message is empty', 'Write or map the text.');
+						tool = 'send_sms';
+						args = {
+							to: text(this.getNodeParameter('to', i, '')),
+							text: body || undefined,
+							from: text(options.from) || undefined,
+							media: media.length ? media : undefined,
+						};
+					}
+					const { text: said, data } = await callTool.call(this, tool, args, {
+						brand,
+						itemIndex: i,
+						idempotencyKey: runKey(i, options.idempotencyKey),
+					});
+					const first =
+						((data.results as IDataObject[]) ?? [])[0] ??
+						((data.messages as IDataObject[]) ?? [])[0] ??
+						{};
+					if (first.sent === false) {
+						throw fail('The text was not sent', text(first.note) || text(data.note));
+					}
+					push(
+						{
+							id: data.messageId ?? data.id ?? first.id ?? null,
+							channel: through,
+							ok: data.ok !== false,
+							to: data.to ?? args.to ?? args.id ?? '',
+							status: data.status ?? first.status ?? null,
+							note: data.note ?? said,
+						},
+						i,
+					);
 				} else if (resource === 'swipefile' && operation === 'saveAd') {
 					const collection = text(
 						this.getNodeParameter('collection', i, '', { extractValue: true }),

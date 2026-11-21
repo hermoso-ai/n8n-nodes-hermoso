@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- Trigger events New Message or Comment, New Lead (Meta instant forms, LinkedIn lead gen forms) and New Conversion.
+- Message > Send: reply to an inbox item, send a WhatsApp message or template, or send a text from the brand's own
+  number. Every send carries an Idempotency-Key, so a retried execution sends once.
+- Contact > Create or Update: add or update a person on the brand contact list.
+- Nothing existing changed. The four original trigger events keep their remembered items across the upgrade.
+
 ## 0.1.3
 
 - Node codex category corrected to "Marketing & Content" on both nodes (the previous value, "Marketing", is not a

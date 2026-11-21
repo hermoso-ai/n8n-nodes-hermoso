@@ -60,10 +60,12 @@ export const nodeProperties: INodeProperties[] = [
 		noDataExpression: true,
 		options: [
 			{ name: 'Brand', value: 'brand' },
+			{ name: 'Contact', value: 'contact' },
 			{ name: 'Image', value: 'image' },
 			{ name: 'Job', value: 'job' },
 			{ name: 'Library Item', value: 'libraryItem' },
 			{ name: 'Media', value: 'media' },
+			{ name: 'Message', value: 'message' },
 			{ name: 'Post', value: 'post' },
 			{ name: 'Swipefile', value: 'swipefile' },
 			{ name: 'Video', value: 'video' },
@@ -227,12 +229,269 @@ export const nodeProperties: INodeProperties[] = [
 		default: 'saveAd',
 	},
 
+	{
+		displayName: 'Operation',
+		name: 'operation',
+		type: 'options',
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['contact'] } },
+		options: [
+			{
+				name: 'Create or Update',
+				value: 'upsert',
+				description: 'Create a new record, or update the current one if it already exists (upsert)',
+				action: 'Create or update a contact',
+			},
+		],
+		default: 'upsert',
+	},
+	{
+		displayName: 'Operation',
+		name: 'operation',
+		type: 'options',
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['message'] } },
+		options: [
+			{
+				name: 'Send',
+				value: 'send',
+				description:
+					"Reply to a comment, review or direct message, send a WhatsApp message, or send a text from the brand's own number",
+				action: 'Send a message',
+			},
+		],
+		default: 'send',
+	},
+
 	// ----------------------------------------------------------------- brand picker
 	{
 		...brandProperty,
 		displayOptions: {
-			show: { resource: ['image', 'video', 'job', 'libraryItem', 'media', 'post', 'swipefile'] },
+			show: {
+				resource: [
+					'contact',
+					'image',
+					'video',
+					'job',
+					'libraryItem',
+					'media',
+					'message',
+					'post',
+					'swipefile',
+				],
+			},
 		},
+	},
+
+	// ----------------------------------------------------------------- contact: upsert
+	{
+		displayName: 'Email',
+		name: 'email',
+		type: 'string',
+		placeholder: 'name@email.com',
+		default: '',
+		displayOptions: show('contact', ['upsert']),
+		description: "The person's email. Give an email, a phone or both.",
+	},
+	{
+		displayName: 'Phone',
+		name: 'phone',
+		type: 'string',
+		default: '',
+		placeholder: 'e.g. +14165550142',
+		displayOptions: show('contact', ['upsert']),
+		description: "The person's phone number in international form",
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: show('contact', ['upsert']),
+		options: [
+			{
+				displayName: 'Agreed to Receive',
+				name: 'optedIn',
+				type: 'multiOptions',
+				default: [],
+				options: [
+					{ name: 'Email', value: 'email' },
+					{ name: 'Text Messages', value: 'sms' },
+					{ name: 'WhatsApp', value: 'whatsapp' },
+				],
+				description:
+					'Record that the person agreed to hear from the brand on these channels. Only pick what they actually agreed to.',
+			},
+			{
+				displayName: 'Company',
+				name: 'company',
+				type: 'string',
+				default: '',
+			},
+			{
+				displayName: 'Custom Fields',
+				name: 'customFields',
+				type: 'fixedCollection',
+				typeOptions: { multipleValues: true },
+				default: {},
+				description:
+					'Extra values to keep on the contact. Each one can be used as a merge field in sequences.',
+				options: [
+					{
+						displayName: 'Field',
+						name: 'field',
+						values: [
+							{ displayName: 'Name', name: 'name', type: 'string', default: '' },
+							{ displayName: 'Value', name: 'value', type: 'string', default: '' },
+						],
+					},
+				],
+			},
+			{
+				displayName: 'Name',
+				name: 'name',
+				type: 'string',
+				default: '',
+				description: "The person's full name",
+			},
+			{
+				displayName: 'Notes',
+				name: 'notes',
+				type: 'string',
+				typeOptions: { rows: 3 },
+				default: '',
+			},
+			{
+				displayName: 'Tags',
+				name: 'tags',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. lead, webinar',
+				description: 'Comma-separated tags to add. Existing tags stay.',
+			},
+		],
+	},
+
+	// ----------------------------------------------------------------- message: send
+	{
+		displayName: 'Send Through',
+		name: 'sendThrough',
+		type: 'options',
+		default: 'reply',
+		displayOptions: show('message', ['send']),
+		options: [
+			{
+				name: 'Reply to an Inbox Item',
+				value: 'reply',
+				description:
+					'Answer on the channel the item came from, as the brand: public on a comment or review, private on a direct message',
+			},
+			{ name: 'Text Message (SMS or MMS)', value: 'sms' },
+			{ name: 'WhatsApp', value: 'whatsapp' },
+		],
+	},
+	{
+		displayName: 'Inbox ID',
+		name: 'inboxId',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. instagram_dm:aWdfZAG06MTpJR01lc3NhZA',
+		displayOptions: {
+			show: { resource: ['message'], operation: ['send'], sendThrough: ['reply'] },
+		},
+		description:
+			'The inbox_id from the Hermoso Trigger New Message or Comment event. It names the channel and the item, so the reply cannot go to the wrong place.',
+	},
+	{
+		displayName: 'From Number Name or ID',
+		name: 'phoneNumberId',
+		type: 'options',
+		required: true,
+		typeOptions: { loadOptionsMethod: 'getWhatsappNumbers', loadOptionsDependsOn: ['brand.value'] },
+		default: '',
+		displayOptions: {
+			show: { resource: ['message'], operation: ['send'], sendThrough: ['whatsapp'] },
+		},
+		description:
+			'The WhatsApp Business number the message comes from. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+	},
+	{
+		displayName: 'To',
+		name: 'to',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. +14165550142',
+		displayOptions: {
+			show: { resource: ['message'], operation: ['send'], sendThrough: ['whatsapp', 'sms'] },
+		},
+		description:
+			'The phone number in international form. For a text, the person must have agreed to receive texts from the brand.',
+	},
+	{
+		displayName: 'Message',
+		name: 'text',
+		type: 'string',
+		typeOptions: { rows: 4 },
+		default: '',
+		displayOptions: show('message', ['send']),
+		description:
+			'The words to send, exactly as the person will see them. On WhatsApp a plain message only lands inside the 24 hour window after the customer last wrote; use a template outside it.',
+	},
+	{
+		displayName: 'Options',
+		name: 'messageOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: show('message', ['send']),
+		options: [
+			{
+				displayName: 'From Number (Text Message)',
+				name: 'from',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. +15555550123',
+				description:
+					'The brand number a text comes from. Only needed when the connected account has more than one.',
+			},
+			idempotencyOption,
+			{
+				displayName: 'Pictures (Text Message)',
+				name: 'media',
+				type: 'string',
+				default: '',
+				description: 'Comma-separated public image links, up to 10, to send as an MMS',
+			},
+			{
+				displayName: 'Template (WhatsApp)',
+				name: 'template',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. order_update',
+				description:
+					'An approved template name. WhatsApp only accepts a template to start a conversation, or more than 24 hours after the customer last wrote.',
+			},
+			{
+				displayName: 'Template Language (WhatsApp)',
+				name: 'language',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. en_US',
+				description: 'Leave empty to use the first language the template has',
+			},
+			{
+				displayName: 'Template Values (WhatsApp)',
+				name: 'templateValues',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. Jamie, #1042',
+				description:
+					'Comma-separated values for the template body placeholders, in order: the first fills {{1}}, the second {{2}}',
+			},
+		],
 	},
 
 	// ----------------------------------------------------------------- brand: getAll

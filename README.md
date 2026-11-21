@@ -36,10 +36,12 @@ appear in the same list.
 | Resource | Operation | What it does |
 |---|---|---|
 | Brand | Get Many | Lists the brand workspaces the key can use |
+| Contact | Create or Update | Adds a person to the brand contact list, or updates them when the email or phone is already there, with tags, custom fields and the channels they agreed to |
 | Image | Generate | Creates an on-brand image ad from a prompt. Turn on **Return Job Without Waiting** to get a job back at once and collect the file later with Job > Get |
 | Video | Generate | Starts a video render and returns the job. Turn on **Wait for Video** to keep checking until the file is ready |
 | Job | Get, Get Many | Reads render jobs, with the finished file URL once they are done |
 | Library Item | Get Many | Finds the newest images and videos in your Hermoso library, filtered by kind or text |
+| Message | Send | Replies to a comment, review or direct message on its own channel (map `inbox_id` from the trigger), sends a WhatsApp message (text inside the 24 hour window, or an approved template), or sends a text from the brand's own number |
 | Media | Upload | Stores an image or video in Hermoso, from a public URL or a binary file from an earlier node, and returns a hosted link |
 | Post | Create | Publishes now, at a set time, or in the next free queue slot, on one or more connected channels. Outside media links are copied into Hermoso first |
 | Post | Get, Get Many | Reads posts with their status and the result on each channel |
@@ -64,6 +66,12 @@ Notes:
 - **New Scheduled Post**: a post is added to the publishing calendar
 - **New Published Post**: a post finishes publishing (optionally including partly published posts)
 - **New Failed Post**: a post fails, or could not be confirmed, so you can alert the team or retry
+- **New Message or Comment**: a direct message, comment, reply, mention or review on any connected channel. A
+  direct message conversation starts the workflow again each time the person sends something new
+- **New Lead**: a Meta instant form or LinkedIn lead gen form submission, with name, email, phone and every answer.
+  Leads are read from the platform at each poll; Hermoso keeps no copy
+- **New Conversion**: a conversion event recorded for the brand (website tag, store, form or API), with its value
+  and the touch that drove it
 
 When you activate the workflow, the trigger records what already exists and only reports items that appear after that.
 A manual test run shows the newest match so you have data to map.

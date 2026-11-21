@@ -11,7 +11,7 @@ import { NodeApiError } from 'n8n-workflow';
 
 // The Hermoso REST API. Described live at https://app.hermoso.ai/openapi.json
 export const BASE_URL = 'https://app.hermoso.ai/v1';
-export const USER_AGENT = 'n8n-nodes-hermoso/0.1.3';
+export const USER_AGENT = 'n8n-nodes-hermoso/0.2.0';
 
 const ASSET_HOSTS = ['assets.hermoso.ai', 'app.hermoso.ai'];
 
@@ -419,3 +419,160 @@ function zoneOffsetMs(instant: number, timeZone: string): number {
 		return 0;
 	}
 }
+
+// ----------------------------------------------------------------- inbox, leads and conversions (0.2.0)
+
+function isoOf(value: unknown): string | null {
+	if (value === undefined || value === null || value === '') return null;
+	const raw = String(value);
+	const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
+	const d = Number.isFinite(n) ? new Date(n < 1e12 ? n * 1000 : n) : new Date(raw);
+	return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/**
+ * One inbox item from list_inbox. A direct message conversation folds to ONE item (the conversation) whose messageId
+ * is the newest message the other person sent, so the trigger id joins the two: a new message in an old
+ * conversation starts the workflow again, the same message never does. `inbox_id` is what Send Message replies to.
+ */
+export function shapeInboxItem(item: IDataObject): IDataObject {
+	const inboxId = String(item.id ?? '');
+	const folded = item.kind === 'dm' || item.kind === 'email' || item.kind === 'support';
+	const marker = folded ? String(item.messageId ?? item.at ?? '') : '';
+	const account = (item.account as IDataObject) ?? null;
+	return {
+		id: marker ? `${inboxId}#${marker}` : inboxId,
+		inbox_id: inboxId,
+		source: item.source ?? null,
+		kind: item.kind ?? null,
+		label: item.label ?? null,
+		author: item.author ?? '',
+		text: item.text ?? item.summary ?? '',
+		received_at: isoOf(item.at),
+		permalink: item.permalink ?? '',
+		answered: item.answered === true,
+		can_reply: item.canReply !== false,
+		message_id: item.messageId ?? null,
+		rating: item.rating ?? null,
+		window_open: item.windowOpen ?? null,
+		account_id: account ? String(account.id ?? '') : '',
+		account_label: account ? String(account.label ?? '') : '',
+	};
+}
+
+function flatAnswers(fields: IDataObject): IDataObject {
+	const out: IDataObject = {};
+	for (const [k, v] of Object.entries(fields ?? {})) {
+		out[k] = Array.isArray(v)
+			? v.join(', ')
+			: v === null || v === undefined
+				? ''
+				: typeof v === 'object'
+					? JSON.stringify(v)
+					: String(v);
+	}
+	return out;
+}
+
+function pickAnswer(fields: IDataObject, re: RegExp): string {
+	for (const [k, v] of Object.entries(fields)) {
+		if (re.test(k) && v !== undefined && v !== null && String(v).trim()) return String(v).trim();
+	}
+	return '';
+}
+
+/** One lead from a Meta instant form (read_meta_leads) or a LinkedIn lead gen form (list_linkedin_leads). */
+export function shapeLead(platform: string, row: IDataObject, formId = ''): IDataObject {
+	const fields = flatAnswers(((row.fields ?? row.answers) as IDataObject) ?? {});
+	const c = (row.contact as IDataObject) ?? {};
+	const first = String(c.firstName ?? '') || pickAnswer(fields, /^(first[_ ]?name|firstname)$/i);
+	const last = String(c.lastName ?? '') || pickAnswer(fields, /^(last[_ ]?name|lastname)$/i);
+	return {
+		id: `${platform}:${String(row.id)}`,
+		lead_id: String(row.id ?? ''),
+		platform,
+		created_at: isoOf(row.createdAt ?? row.submittedAt),
+		form_id: String(row.formId ?? formId ?? ''),
+		form_name: row.formName ?? '',
+		full_name:
+			pickAnswer(fields, /^(full[_ ]?name|name)$/i) || [first, last].filter(Boolean).join(' '),
+		first_name: first,
+		last_name: last,
+		email: String(c.email ?? '') || pickAnswer(fields, /e-?mail/i),
+		phone: String(c.phone ?? '') || pickAnswer(fields, /phone/i),
+		company: String(c.company ?? '') || pickAnswer(fields, /company|organi[sz]ation/i),
+		campaign: row.campaignName ?? row.campaign ?? '',
+		ad_name: row.adName ?? row.creative ?? '',
+		is_test: row.testLead === true || row.isTest === true,
+		is_organic: row.isOrganic === true,
+		answers: fields,
+	};
+}
+
+/** One stored conversion event (GET /v1/events). One event id can be stored under two names, so both make the id. */
+export function shapeConversion(ev: IDataObject): IDataObject {
+	const deliveries = (ev.deliveries as IDataObject[]) ?? [];
+	const touch = (ev.touch as IDataObject) ?? {};
+	const utm = (ev.utm as IDataObject) ?? {};
+	return {
+		id: `${String(ev.event_id)}:${String(ev.event_name)}`,
+		event_id: ev.event_id ?? null,
+		event_name: ev.event_name ?? null,
+		event_time: isoOf(ev.event_time),
+		received_at: isoOf(ev.received_at),
+		value: ev.value === undefined || ev.value === null ? null : Number(ev.value),
+		currency: ev.currency ?? null,
+		source: ev.source ?? null,
+		action_source: ev.action_source ?? null,
+		source_url: ev.source_url ?? '',
+		touch_kind: touch.kind ?? null,
+		touch_platform: touch.platform ?? null,
+		touch_campaign: touch.campaign ?? null,
+		utm_source: utm.source ?? '',
+		utm_medium: utm.medium ?? '',
+		utm_campaign: utm.campaign ?? '',
+		sent_to: deliveries.filter((d) => d?.status === 'sent').map((d) => d.platform),
+		failed_to: deliveries.filter((d) => d?.status === 'failed').map((d) => d.platform),
+	};
+}
+
+/** What Type keeps in the inbox trigger, by the item's kind. */
+export const INBOX_KINDS: Record<string, string[] | null> = {
+	all: null,
+	messages: ['dm', 'email', 'support'],
+	comments: ['comment', 'reply'],
+	mentions: ['mention'],
+	reviews: ['review'],
+};
+
+/** The sources the inbox reads, as the API names them. */
+export const INBOX_SOURCES: Array<{ name: string; value: string }> = [
+	{ name: 'Bluesky Direct Messages', value: 'bluesky_dm' },
+	{ name: 'Bluesky Mentions', value: 'bluesky_mention' },
+	{ name: 'Bluesky Replies', value: 'bluesky' },
+	{ name: 'Discord Direct Messages', value: 'discord_dm' },
+	{ name: 'Discord Mentions', value: 'discord' },
+	{ name: 'Email Replies', value: 'email' },
+	{ name: 'Facebook Comments', value: 'facebook' },
+	{ name: 'Facebook Reviews', value: 'facebook_review' },
+	{ name: 'Google Reviews', value: 'google_business' },
+	{ name: 'Instagram Comments', value: 'instagram' },
+	{ name: 'Instagram Direct Messages', value: 'instagram_dm' },
+	{ name: 'Instagram Mentions', value: 'instagram_mention' },
+	{ name: 'Intercom Conversations', value: 'intercom' },
+	{ name: 'LINE Messages', value: 'line' },
+	{ name: 'LinkedIn Comments', value: 'linkedin' },
+	{ name: 'Messenger Messages', value: 'meta_dm' },
+	{ name: 'Slack Direct Messages', value: 'slack_dm' },
+	{ name: 'Telegram Messages', value: 'telegram_dm' },
+	{ name: 'Text Messages', value: 'sms' },
+	{ name: 'Threads Mentions', value: 'threads_mention' },
+	{ name: 'Threads Replies', value: 'threads' },
+	{ name: 'TikTok Comments', value: 'tiktok' },
+	{ name: 'Voice Agent Calls', value: 'call' },
+	{ name: 'WeChat Messages', value: 'wechat' },
+	{ name: 'WhatsApp Messages', value: 'whatsapp' },
+	{ name: 'X Direct Messages', value: 'x_dm' },
+	{ name: 'X Mentions', value: 'x' },
+	{ name: 'YouTube Comments', value: 'youtube' },
+];

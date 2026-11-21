@@ -185,6 +185,56 @@ export const loadOptions = {
 		];
 	},
 
+	async getLeadForms(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		const param = (name: string, fallback: string) => {
+			try {
+				return String(this.getCurrentNodeParameter(name) ?? fallback);
+			} catch {
+				return fallback;
+			}
+		};
+		const platform = param('leadPlatform', 'meta');
+		const pageId = param('leadPage', '').trim() || undefined;
+		const tool = platform === 'linkedin' ? 'list_linkedin_lead_forms' : 'list_meta_lead_forms';
+		const { data } = await callTool.call(
+			this,
+			tool,
+			platform === 'linkedin' ? { pageId } : { pageId, limit: 100 },
+			{ brand: currentBrand.call(this) },
+		);
+		const rows = ((data.forms as IDataObject[]) ?? []).filter((f) => f?.id);
+		return [
+			...(platform === 'linkedin' ? [{ name: 'Every Form on the Page', value: '' }] : []),
+			...rows.map((f) => {
+				const state = String(f.status ?? f.state ?? '').toLowerCase();
+				return {
+					name: `${String(f.name ?? f.id)}${state ? ` (${state})` : ''}`,
+					value: String(f.id),
+				};
+			}),
+		];
+	},
+
+	async getWhatsappNumbers(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		const { data } = await callTool.call(
+			this,
+			'list_whatsapp_accounts',
+			{},
+			{ brand: currentBrand.call(this) },
+		);
+		const out: INodePropertyOptions[] = [];
+		for (const a of (data.accounts as IDataObject[]) ?? []) {
+			for (const n of (a.numbers as IDataObject[]) ?? []) {
+				if (n?.id)
+					out.push({
+						name: `${String(n.number ?? n.id)}${n.name ? ` (${String(n.name)})` : ''}`,
+						value: String(n.id),
+					});
+			}
+		}
+		return out;
+	},
+
 	async getImageModels(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 		return await models.call(this, 'image');
 	},
