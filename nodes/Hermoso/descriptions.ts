@@ -1,5 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { brandProperty } from './methods';
+import { LAUNCH_RESOURCES, launchProperties } from './launchDescriptions';
 
 const show = (resource: string, operation: string[]) => ({
 	show: { resource: [resource], operation },
@@ -60,14 +61,19 @@ export const nodeProperties: INodeProperties[] = [
 		noDataExpression: true,
 		options: [
 			{ name: 'Brand', value: 'brand' },
+			{ name: 'Business', value: 'business' },
 			{ name: 'Contact', value: 'contact' },
+			{ name: 'Domain', value: 'domain' },
+			{ name: 'Domain Mail', value: 'domainMail' },
 			{ name: 'Image', value: 'image' },
 			{ name: 'Job', value: 'job' },
 			{ name: 'Library Item', value: 'libraryItem' },
 			{ name: 'Media', value: 'media' },
 			{ name: 'Message', value: 'message' },
+			{ name: 'Page', value: 'page' },
 			{ name: 'Post', value: 'post' },
 			{ name: 'Swipefile', value: 'swipefile' },
+			{ name: 'Tool', value: 'tool' },
 			{ name: 'Video', value: 'video' },
 		],
 		default: 'post',
@@ -278,10 +284,13 @@ export const nodeProperties: INodeProperties[] = [
 					'message',
 					'post',
 					'swipefile',
+					...LAUNCH_RESOURCES,
 				],
 			},
 		},
 	},
+
+	...launchProperties,
 
 	// ----------------------------------------------------------------- contact: upsert
 	{

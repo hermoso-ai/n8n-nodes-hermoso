@@ -1,7 +1,7 @@
 {
   "name": "n8n-nodes-hermoso",
-  "version": "0.2.0",
-  "description": "n8n nodes for Hermoso: create on-brand image and video ads, schedule social posts, send messages, add contacts, and react to new posts, messages, leads and conversions.",
+  "version": "0.3.0",
+  "description": "n8n nodes for Hermoso: create on-brand image and video ads, schedule social posts, send messages, add contacts, put pages and sites live with a domain and domain email, call any Hermoso tool, and react to new posts, messages, leads and conversions.",
   "license": "MIT",
   "homepage": "https://hermoso.ai",
   "keywords": [

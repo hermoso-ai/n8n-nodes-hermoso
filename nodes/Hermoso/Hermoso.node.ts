@@ -21,6 +21,8 @@ import {
 	toUtcIso,
 } from './GenericFunctions';
 import { nodeProperties } from './descriptions';
+import { runLaunch } from './launch';
+import { LAUNCH_RESOURCES } from './launchDescriptions';
 import { listSearch, loadOptions } from './methods';
 
 // Programmatic style, because several operations need more than one dependent request: a post first copies
@@ -54,7 +56,7 @@ export class Hermoso implements INodeType {
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description:
-			'Create on-brand image and video ads, schedule social posts and manage your Hermoso library',
+			'Create on-brand image and video ads, schedule social posts, put pages and sites live with a domain, and call any Hermoso tool',
 		defaults: {
 			name: 'Hermoso',
 		},
@@ -100,7 +102,12 @@ export class Hermoso implements INodeType {
 						? ''
 						: text(this.getNodeParameter('brand', i, '', { extractValue: true }));
 
-				if (resource === 'brand' && operation === 'getAll') {
+				if (LAUNCH_RESOURCES.includes(resource)) {
+					push(
+						await runLaunch.call(this, resource, operation, i, brand, (given) => runKey(i, given)),
+						i,
+					);
+				} else if (resource === 'brand' && operation === 'getAll') {
 					const response = await hermosoApiRequest.call(this, {
 						method: 'GET',
 						path: '/brands',

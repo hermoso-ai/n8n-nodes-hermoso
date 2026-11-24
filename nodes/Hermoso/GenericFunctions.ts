@@ -11,7 +11,7 @@ import { NodeApiError } from 'n8n-workflow';
 
 // The Hermoso REST API. Described live at https://app.hermoso.ai/openapi.json
 export const BASE_URL = 'https://app.hermoso.ai/v1';
-export const USER_AGENT = 'n8n-nodes-hermoso/0.2.0';
+export const USER_AGENT = 'n8n-nodes-hermoso/0.3.0';
 
 const ASSET_HOSTS = ['assets.hermoso.ai', 'app.hermoso.ai'];
 
@@ -193,7 +193,14 @@ export async function callTool(
 	this: HermosoContext,
 	name: string,
 	args: IDataObject,
-	options: { brand?: string; wait?: number; idempotencyKey?: string; itemIndex?: number } = {},
+	options: {
+		brand?: string;
+		wait?: number;
+		idempotencyKey?: string;
+		itemIndex?: number;
+		/** Send the arguments exactly as given instead of dropping empty values. */
+		raw?: boolean;
+	} = {},
 ): Promise<{ text: string; data: IDataObject; job: IDataObject | null }> {
 	const response = await hermosoApiRequest.call(this, {
 		method: 'POST',
@@ -201,7 +208,7 @@ export async function callTool(
 		brand: options.brand,
 		qs: options.wait === undefined ? undefined : { wait: options.wait },
 		headers: options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : undefined,
-		body: compact(args),
+		body: options.raw ? args : compact(args),
 		itemIndex: options.itemIndex,
 	});
 	const body = response.body;

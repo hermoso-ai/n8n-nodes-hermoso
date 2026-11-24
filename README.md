@@ -2,7 +2,8 @@
 
 This is an n8n community node package for [Hermoso](https://hermoso.ai), marketing on autopilot. It lets you create
 on-brand image and video ads, schedule social posts across your connected channels, collect finished renders, save
-ads to a swipefile, and start workflows when new files or posts appear in Hermoso.
+ads to a swipefile, put pages and small sites live with your own domain and domain email, call any Hermoso tool by
+name, and start workflows when new files, posts, messages, leads or conversions appear in Hermoso.
 
 [n8n](https://n8n.io/) is a fair-code licensed workflow automation platform.
 
@@ -47,13 +48,35 @@ appear in the same list.
 | Post | Get, Get Many | Reads posts with their status and the result on each channel |
 | Post | Cancel | Cancels a post that has not gone out yet |
 | Swipefile | Save Ad | Saves an ad to a swipefile collection, creating the collection if it does not exist |
+| Page | Publish | Puts a page or a small static site live at `https://<name>.hermoso.page` from HTML or files you provide. Hermoso hosts it and adds the brand's tag and lead forms |
+| Page | Update | Changes a published page: add or replace files, remove files, make an older version live, or turn the badge or cookie banner on or off. Each change is a new version |
+| Page | Get, Get Many | Reads hosted pages with their live and preview links, versions, files and leads. Get can also return a file's source and a tagged ad destination link |
+| Page | Unpublish | Takes a page offline. With **Confirm** off it changes nothing and returns what would go offline |
+| Page | Roll Back | Puts a page back on its previous live version, or on a version you name |
+| Domain | Check Availability | Checks whether domains can be bought and what they cost, first year and renewal. Reserves nothing |
+| Domain | Buy | Buys a domain. With **Confirm** off it buys nothing and returns the exact fees and the registration agreement; with **Confirm** and **Accept Registration Agreement** on it returns a payment link for the owner to open and pay by card |
+| Domain | Connect | Serves a hosted page on a domain you already own and returns the one DNS record to add |
+| Domain | Get Status | Says whether a connected domain serves its page yet, and what is still needed |
+| Domain | Get Many | Lists the domains bought through Hermoso with status, expiry and renewal price |
+| Domain Mail | Get Many | Lists the email conversations in the domain inbox, newest first |
+| Domain Mail | Send | Starts a one-to-one email conversation from an address on your domain. Replies come back to the inbox |
+| Domain Mail | Set Forwarding | Forwards an address on a domain bought through Hermoso to another inbox, or stops forwarding it |
+| Business | Start | Saves a business idea on the brand and returns a launch plan |
+| Business | Get Launch Status | Reads the launch plan back: each step, what is done and what comes next |
+| Business | Get Payments Status, Get Many Payments | Says whether payments are ready for the brand, and lists payments taken on its hosted sites |
+| Tool | Call | Calls any Hermoso tool by name with its own JSON arguments, so every tool the Hermoso API offers is reachable. Turn on **Return Job Without Waiting** for renders |
 
 Notes:
 
 - **Retries are safe.** Every create call sends an `Idempotency-Key` built from the execution, node and item, so a
   retry inside the same execution returns the first result instead of rendering or posting twice. Set
   **Idempotency Key** under Options to control it yourself.
-- **Generating images and videos spends Hermoso credits**, exactly as it does in the app.
+- **Generating images and videos spends Hermoso credits**, exactly as it does in the app. Pages, domain checks,
+  domain mail and status reads are free.
+- **Buying a domain spends real money**, so Domain > Buy does nothing until you turn on **Confirm**, and even then it
+  only returns a payment link: nothing is charged by the node.
+- **Tool > Call** takes any tool name from [the tool list](https://app.hermoso.ai/v1/tools). `GET
+  https://app.hermoso.ai/v1/tools/<name>` describes one tool's arguments.
 - **Errors say what to do.** An unconnected channel, an unknown brand, a key that was revoked or a low credit balance
   each come back with Hermoso's own message and a next step.
 - Post and Job outputs have a **Simplify** switch. Turn it off to get the full API object.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+- Page: Publish, Update, Get, Get Many, Unpublish (Confirm off by default) and Roll Back, for pages and small sites
+  hosted at `<name>.hermoso.page`.
+- Domain: Check Availability, Buy (needs Confirm and Accept Registration Agreement, and returns a payment link),
+  Connect, Get Status and Get Many.
+- Domain Mail: Get Many, Send and Set Forwarding.
+- Business: Start, Get Launch Status, Get Payments Status and Get Many Payments.
+- Tool > Call: call any Hermoso tool by name with JSON arguments, optionally returning a render job right away.
+- Nothing existing changed.
+
 ## 0.2.0
 
 - Trigger events New Message or Comment, New Lead (Meta instant forms, LinkedIn lead gen forms) and New Conversion.
