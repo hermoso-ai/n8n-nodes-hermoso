@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Message > Send: the From Number placeholder is a reserved example number.
+
 ## 0.3.0
 
 - Page: Publish, Update, Get, Get Many, Unpublish (Confirm off by default) and Roll Back, for pages and small sites
